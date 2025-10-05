@@ -1,0 +1,47 @@
+# === Go ===
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, build output, and cache
+*.test
+*.out
+*.log
+*.tmp
+*.cache
+__debug_bin*
+
+# Build & dependency directories
+bin/
+build/
+dist/
+coverage/
+vendor/
+
+# === Go Tools ===
+# GoLand / VSCode / JetBrains / etc.
+.idea/
+.vscode/
+*.iml
+
+# === Environment Files ===
+.env
+.env.*
+!.env.example
+
+# === OS / System ===
+.DS_Store
+Thumbs.db
+
+# === Node / Frontend (kalau ada Next.js/React) ===
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json

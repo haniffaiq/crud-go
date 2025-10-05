@@ -1,0 +1,89 @@
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-dev}
+  HTTP_ADDR: ${HTTP_ADDR:-0.0.0.0:8080}
+  DB_SCHEMA: ${DB_SCHEMA:-katar}
+  DATABASE_URL: ${DATABASE_URL:-}
+  DB_HOST: ${DB_HOST:-db}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-app}
+  DB_USER: ${DB_USER:-app}
+  DB_PASS: ${DB_PASS:-secret}
+  DB_SSLMODE: ${DB_SSLMODE:-disable}
+  DB_MAX_CONNS: ${DB_MAX_CONNS:-10}
+  DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-5}
+  DB_MAX_CONN_LIFETIME: ${DB_MAX_CONN_LIFETIME:-30m}
+  JWT_SECRET: ${JWT_SECRET:-change-me-32chars-min}
+  JWT_EXPIRE: ${JWT_EXPIRE:-24h}
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: go-crud-starter:latest
+    env_file:
+      - .env
+    environment: *app-env
+    ports:
+      - "8080:8080"
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    profiles: ["localdb","externaldb"]
+    # kalau lo sudah bikin endpoint /healthz; kalau belum, hapus healthcheck ini.
+
+  # db:
+  #   image: postgres:16-alpine
+  #   container_name: pg
+  #   environment:
+  #     POSTGRES_DB: ${DB_NAME:-app}
+  #     POSTGRES_USER: ${DB_USER:-app}
+  #     POSTGRES_PASSWORD: ${DB_PASS:-secret}
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - pgdata:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d ${DB_NAME:-app}"]
+  #     interval: 5s
+  #     timeout: 3s
+  #     retries: 20
+  #   profiles: ["localdb"]
+
+  goose:
+    image: ghcr.io/pressly/goose:3.21.1
+    env_file:
+      - .env
+    environment:
+      # pakai search_path untuk schema
+      PGOPTIONS: "-c search_path=${DB_SCHEMA:-katar},public"
+    volumes:
+      - ./migrations:/migrations:ro
+    entrypoint: ["/bin/sh","-c"]
+    # NOTE: pilih salah satu DSN:
+    # - externaldb: gunakan $DATABASE_URL (SSL require ke AWS/EC2)
+    # - localdb: gunakan param lokal (disable SSL)
+    command: >
+      '
+      if [ -n "$DATABASE_URL" ]; then
+        echo ">> Using DATABASE_URL"
+        goose -dir /migrations postgres "$DATABASE_URL" up
+      else
+        echo ">> Using local params"
+        goose -dir /migrations postgres "postgres://$DB_USER:$DB_PASS@db:$DB_PORT/$DB_NAME?sslmode=$DB_SSLMODE" up
+      fi
+      '
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    profiles: ["localdb","externaldb"]
+    # jalankan goose sekali-sekali: docker compose run --rm goose
+
+volumes:
+  pgdata:
